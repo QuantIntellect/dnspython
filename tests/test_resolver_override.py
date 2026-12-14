@@ -4,6 +4,7 @@ import socket
 import sys
 import unittest
 
+import dns.message
 import dns.name
 import dns.rdataclass
 import dns.rdatatype
@@ -238,6 +239,57 @@ class OverrideSystemResolverUsingFakeResolverTestCase(unittest.TestCase):
     def test_gethostbyaddr_of_name_fails(self):
         with self.assertRaises(socket.gaierror):
             socket.gethostbyaddr("bogus")
+
+
+class CannedAddressResolver(dns.resolver.Resolver):
+    def resolve(self, qname, rdtype="A", *args, **kwargs):
+        rdtype = dns.rdatatype.RdataType.make(rdtype)
+        address = "192.0.2.1" if rdtype == dns.rdatatype.A else "2001:db8::1"
+        response = dns.message.from_text(f"""id 1
+flags QR RD RA
+;QUESTION
+{qname} IN {rdtype.name}
+;ANSWER
+{qname} 300 IN {rdtype.name} {address}
+""")
+        return dns.resolver.Answer(
+            response.question[0].name, rdtype, dns.rdataclass.IN, response
+        )
+
+
+class OverrideSystemResolverUsingCannedResolverTestCase(unittest.TestCase):
+    def setUp(self):
+        dns.resolver.override_system_resolver(CannedAddressResolver(configure=False))
+
+    def tearDown(self):
+        dns.resolver.restore_system_resolver()
+
+    def test_getaddrinfo_proto(self):
+        # Only the requested protocol is returned, as with the system's
+        # getaddrinfo().
+        infos = socket.getaddrinfo("www.example.", 80, proto=socket.IPPROTO_TCP)
+        self.assertEqual(
+            [(info[0], info[1], info[2]) for info in infos],
+            [
+                (socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP),
+                (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP),
+            ],
+        )
+        infos = socket.getaddrinfo(
+            "www.example.", 53, socket.AF_INET, proto=socket.IPPROTO_UDP
+        )
+        self.assertEqual(
+            infos,
+            [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_DGRAM,
+                    socket.IPPROTO_UDP,
+                    "",
+                    ("192.0.2.1", 53),
+                )
+            ],
+        )
 
 
 @unittest.skipIf(not tests.util.is_internet_reachable(), "Internet not reachable")
