@@ -6,6 +6,13 @@ What's New in dnspython
 2.10.0 (in development)
 -----------------------
 
+* The ``getnameinfo()`` installed by
+  ``dns.resolver.override_system_resolver()`` no longer appends ``%0`` to an
+  IPv6 address whose socket address has a scope id of 0, i.e. no scope.  The
+  system's ``getnameinfo()`` only appends a scope that is set, so e.g.
+  ``("2001:db8::1", 443, 0, 0)``, the form ``getpeername()`` and
+  ``getaddrinfo()`` return, gave ``"2001:db8::1%0"``.
+
 * ``dns.query.https()``, ``dns.asyncquery.https()``, and
   ``dns.nameserver.DoHNameserver`` now reject URLs which do not use the
   ``https`` scheme.  The resolver already rejected non-HTTPS nameserver
