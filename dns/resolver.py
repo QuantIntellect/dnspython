@@ -1932,7 +1932,9 @@ def _getnameinfo(sockaddr, flags=0):
     host = sockaddr[0]
     port = sockaddr[1]
     if len(sockaddr) == 4:
-        scope = sockaddr[3]
+        # A scope id of 0 means there is no scope, so like the system's
+        # getnameinfo(), we do not append "%0" to the address.
+        scope = sockaddr[3] or None
         family = socket.AF_INET6
     else:
         scope = None

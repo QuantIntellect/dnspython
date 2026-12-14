@@ -239,6 +239,14 @@ class OverrideSystemResolverUsingFakeResolverTestCase(unittest.TestCase):
         with self.assertRaises(socket.gaierror):
             socket.gethostbyaddr("bogus")
 
+    def test_getnameinfo_ipv6_scope(self):
+        flags = socket.NI_NUMERICHOST | socket.NI_NUMERICSERV
+        # A scope id of 0 means there is no scope.
+        info = socket.getnameinfo(("2001:db8::1", 53, 0, 0), flags)
+        self.assertEqual(info, ("2001:db8::1", "53"))
+        info = socket.getnameinfo(("fe80::1", 53, 0, 1), flags)
+        self.assertEqual(info, ("fe80::1%1", "53"))
+
 
 @unittest.skipIf(not tests.util.is_internet_reachable(), "Internet not reachable")
 class OverrideSystemResolverUsingDefaultResolverTestCase(unittest.TestCase):
